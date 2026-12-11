@@ -159,6 +159,38 @@ async function switchTo(page, email) {
   await second.page.reload(); await closeDialogs(second.page);
   check('still on the main account after those attempts', await activeAccount(second.page) === MAIN.email);
 
+  await switchTo(second.page, email);
+  const dialog = second.page.locator('dialog.linked-2fa');
+  check('menu switch asks for the code', await dialog.count() === 1);
+  await dialog.locator('.cancel').click();
+  check('cancel stays on the main account', await activeAccount(second.page) === MAIN.email);
+  await switchTo(second.page, email);
+  await dialog.locator('input[name=code]').fill(wrongCode(LINKED));
+  await dialog.locator('[type=submit]').click();
+  await second.page.waitForTimeout(7000);
+  check('wrong code keeps the dialog open', await dialog.count() === 1);
+  await dialog.locator('input[name=code]').fill(await code(LINKED));
+  await dialog.locator('[type=submit]').click();
+  await second.page.waitForTimeout(5000);
+  check('right code opens the linked account', await activeAccount(second.page) === email, await activeAccount(second.page));
+  const trust = (await second.context.cookies()).find((c) => c.name.startsWith('sm2fa_'));
+  const days = trust ? (trust.expires - Date.now() / 1000) / 86400 : 0;
+  check('browser remembered with an HttpOnly cookie', !!trust && trust.httpOnly && days > 28, `days=${days}`);
+  await switchTo(second.page, MAIN.email);
+  await switchTo(second.page, email);
+  check('no second prompt in that browser', await dialog.count() === 0 && await activeAccount(second.page) === email);
+  await switchTo(second.page, MAIN.email);
+
+  // Positive controls: the same hand-made calls work in a remembered browser, so the refusals mean something.
+  a = await core(second.page, 'AccountUnread', { email });
+  check('control: unread counter works once remembered', a.ok, a.text);
+  a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('control: the same switch call works once remembered', a.ok, a.text);
+  // The page's CSRF token belongs to the account it was loaded with: reload and go back.
+  await second.page.reload(); await closeDialogs(second.page);
+  await switchTo(second.page, MAIN.email);
+  check('back on the main account after the controls', await activeAccount(second.page) === MAIN.email);
+
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
   process.exit(failures ? 1 : 0);
