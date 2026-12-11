@@ -148,3 +148,11 @@ npm test
 ```
 
 Set `BROWSER_CHANNEL=chrome` to use Chrome instead of Edge, and `SHOT=fail.png` to capture the screen on an error.
+
+## Contributing
+
+Issues and pull requests are welcome. Please run the test and say which SnappyMail version you used. Report security problems privately to the author before opening a public issue.
+
+## Licence and credits
+
+MIT. Built for [SnappyMail](https://github.com/the-djmaze/snappymail) by the-djmaze, on top of its Two Factor Authentication plugin (SnappyMail Team, MIT). This project is not affiliated with SnappyMail.
