@@ -112,7 +112,7 @@ To make 2FA mandatory for everyone, use `force_two_factor_auth` of the Two Facto
 
 The check runs on the server, on the **IMAP, SMTP and Sieve login of a linked account**, after the password was accepted:
 
-- adding, switching, the unread counter, mail import, reading and sending all have to log in there, whatever request triggered them;
+- adding, switching, the unread counter, mail import, reading and sending all have to log in there, whatever request triggered them (a domain that sends through PHP `mail()` does not log in to SMTP, so the check also runs just before that send);
 - a code is never checked for someone who does not know the password;
 - it does not depend on action names. SnappyMail builds the method name from the HTTP verb plus the action, so a guard on action names could be bypassed on web servers that accept unusual verbs.
 
@@ -136,7 +136,7 @@ Read these before relying on it.
 |---|---|
 | No "Add account" in the menu | `allow_additional_accounts` is off |
 | No code field in the add dialog | plugin not enabled, or old assets cached: reload the page |
-| `linked-2fa:not-enrolled` | set up 2FA on that account with a direct sign-in first |
+| `linked-2fa:not-enrolled` (API and logs; the screens show the translated text) | set up 2FA on that account with a direct sign-in first |
 | `linked-2fa:required` / `invalid` | give the current code of the **linked** account |
 | `linked-2fa:locked` | wait for the lock to expire |
 | Right code refused | check server and phone clocks; a code cannot be reused right away |
