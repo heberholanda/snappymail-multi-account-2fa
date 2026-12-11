@@ -54,6 +54,39 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 		];
 	}
 
+	private function checkCode(string $sLinked, string $sSecret, string $sCode, ?Account $oAccount): void
+	{
+		$iNow = \time();
+		$iWindow = 60 * \max(1, (int) $this->Config()->Get('plugin', 'lock_minutes', 10));
+		$aState = \json_decode((string) $this->storage()->Get($sLinked, StorageType::CONFIG, 'linked_2fa'), true) ?: [];
+		$aFails = \array_values(\array_filter($aState['fails'] ?? [], fn($t) => $t > $iNow - $iWindow));
+
+		if (\count($aFails) >= \max(1, (int) $this->Config()->Get('plugin', 'max_attempts', 5))) {
+			$this->refuse('locked', 'Too many wrong codes. Try again later.');
+		}
+
+		// A code already used here cannot be replayed while it is still valid.
+		$sUsed = \hash_hmac('sha256', $sCode, $this->key());
+		$bReplay = \hash_equals((string) ($aState['used'] ?? ''), $sUsed) && ($aState['used_at'] ?? 0) > $iNow - 90;
+
+		if ($bReplay || !\SnappyMail\TOTP::Verify($sSecret, $sCode)) {
+			$aFails[] = $iNow;
+			$this->saveState($sLinked, ['fails' => $aFails] + $aState);
+			// Same auth log line as a wrong password, so tools such as fail2ban see it.
+			$oActions = $this->Manager()->Actions();
+			$oActions->LoggerAuthHelper($oAccount, $oAccount ? '' : $sLinked); // names the linked account
+			$oActions->Logger()->Write(self::MARKER . ": wrong code for {$sLinked}", \LOG_WARNING);
+			$this->refuse('invalid', 'Wrong verification code.');
+		}
+
+		$this->saveState($sLinked, ['fails' => [], 'used' => $sUsed, 'used_at' => $iNow]);
+	}
+
+	private function saveState(string $sLinked, array $aState): void
+	{
+		$this->storage()->Put($sLinked, StorageType::CONFIG, 'linked_2fa', \json_encode($aState));
+	}
+
 	/** Secret of an account that has 2FA enabled (official two-factor-auth plugin), else null. */
 	private function secretOf(string $sEmail): ?string
 	{
