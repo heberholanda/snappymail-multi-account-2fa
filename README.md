@@ -120,3 +120,15 @@ Read these before relying on it.
 - While a linked account is active, the "2-Step Verification" settings page still manages the **main** account.
 - Accounts linked before installing are asked for their code the next time they are opened.
 - It relies on SnappyMail internals. Test again after upgrading.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| No "Add account" in the menu | `allow_additional_accounts` is off |
+| No code field in the add dialog | plugin not enabled, or old assets cached: reload the page |
+| `linked-2fa:not-enrolled` | set up 2FA on that account with a direct sign-in first |
+| `linked-2fa:required` / `invalid` | give the current code of the **linked** account |
+| `linked-2fa:locked` | wait for the lock to expire |
+| Right code refused | check server and phone clocks; a code cannot be reused right away |
+| Phone lost | use a backup code to sign in, or delete `<data>/_data_/_default_/storage/<domain>/<user>/two_factor` and set up again |
