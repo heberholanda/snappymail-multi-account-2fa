@@ -108,3 +108,15 @@ The check runs on the server, on the **IMAP, SMTP and Sieve login of a linked ac
 - it does not depend on action names. SnappyMail builds the method name from the HTTP verb plus the action, so a guard on action names could be bypassed on web servers that accept unusual verbs.
 
 The browser script only asks for the code at a convenient moment. The remembered browser is an HttpOnly cookie signed with the installation salt and bound to the main account, the linked account and a fingerprint of the linked secret.
+
+## Limitations
+
+Read these before relying on it.
+
+- It protects the **webmail only**. IMAP and SMTP clients still need just the password. Restrict or close those ports if that matters.
+- Anyone who administers the server can read the stored data.
+- The attempt counter is not atomic: parallel requests can get a few extra guesses. Keep an IP-based rate limit (for example fail2ban) in front.
+- SnappyMail stores a linked account's webmail settings (identities, signature) under the main account.
+- While a linked account is active, the "2-Step Verification" settings page still manages the **main** account.
+- Accounts linked before installing are asked for their code the next time they are opened.
+- It relies on SnappyMail internals. Test again after upgrading.
