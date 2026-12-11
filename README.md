@@ -117,7 +117,7 @@ Read these before relying on it.
 - It protects the **webmail only**. IMAP and SMTP clients still need just the password. Restrict or close those ports if that matters.
 - Anyone who administers the server can read the stored data.
 - The attempt counter is not atomic: parallel requests can get a few extra guesses. Keep an IP-based rate limit (for example fail2ban) in front.
-- SnappyMail stores a linked account's webmail settings (identities, signature) under the main account.
+- SnappyMail keeps a linked account's webmail settings (identities, signature) in a subfolder of the main account's data, apart from that mailbox's own settings.
 - While a linked account is active, the "2-Step Verification" settings page still manages the **main** account.
 - Accounts linked before installing are asked for their code the next time they are opened.
 - It relies on SnappyMail internals. Test again after upgrading.
