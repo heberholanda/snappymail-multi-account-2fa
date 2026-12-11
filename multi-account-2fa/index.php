@@ -20,7 +20,7 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 		NAME     = 'Multi-Account 2FA',
 		AUTHOR   = 'Heber Holanda',
 		URL      = 'https://github.com/heberholanda/snappymail-multi-account-2fa',
-		VERSION  = '1.3.0',
+		VERSION  = '1.3.1',
 		RELEASE  = '2026-12-11',
 		REQUIRED = '3.3.1',
 		CATEGORY = 'Login',
