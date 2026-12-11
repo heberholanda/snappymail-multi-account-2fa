@@ -17,13 +17,15 @@ use RainLoop\Providers\Storage\Enumerations\StorageType;
 class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 {
 	const
-		NAME     = 'Linked Account 2FA',
-		VERSION  = '1.0.0',
-		RELEASE  = '2026-12-10',
-		REQUIRED = '2.36.0',
+		NAME     = 'Multi-Account 2FA',
+		AUTHOR   = 'Heber Holanda',
+		URL      = 'https://github.com/heberholanda/snappymail-multi-account-2fa',
+		VERSION  = '1.1.0',
+		RELEASE  = '2026-12-11',
+		REQUIRED = '3.3.1',
 		CATEGORY = 'Login',
 		LICENSE  = 'MIT',
-		DESCRIPTION = 'Linked accounts require their own TOTP code, remembered per browser';
+		DESCRIPTION = 'Each additional account asks for its own two-factor code, once per browser';
 
 	const MARKER = 'linked-2fa';
 
