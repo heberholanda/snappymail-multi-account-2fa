@@ -31,4 +31,26 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	{
 		$this->UseLangs(true);
 	}
+
+	protected function configMapping(): array
+	{
+		return [
+			\RainLoop\Plugins\Property::NewInstance('remember_days')
+				->SetLabel('Days a browser is remembered')
+				->SetType(\RainLoop\Enumerations\PluginPropertyType::INT)
+				->SetDefaultValue(30),
+			\RainLoop\Plugins\Property::NewInstance('require_enrolled')
+				->SetLabel('Refuse to link an account that has no 2FA')
+				->SetType(\RainLoop\Enumerations\PluginPropertyType::BOOL)
+				->SetDefaultValue(true),
+			\RainLoop\Plugins\Property::NewInstance('max_attempts')
+				->SetLabel('Wrong codes before the account is locked for linking')
+				->SetType(\RainLoop\Enumerations\PluginPropertyType::INT)
+				->SetDefaultValue(5),
+			\RainLoop\Plugins\Property::NewInstance('lock_minutes')
+				->SetLabel('Lock duration in minutes')
+				->SetType(\RainLoop\Enumerations\PluginPropertyType::INT)
+				->SetDefaultValue(10),
+		];
+	}
 }
