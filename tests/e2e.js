@@ -116,3 +116,13 @@ async function switchTo(page, email) {
   await closeDialogs(page); // first visit to an account asks for its display name
 }
 
+(async () => {
+  const browser = await chromium.launch({ channel: E.BROWSER_CHANNEL || 'msedge', headless: true });
+
+  await enrol(browser, MAIN);
+  const first = await mainSession(browser);
+
+  await browser.close().catch(() => {});
+  console.log(failures ? `${failures} FAILED` : 'all passed');
+  process.exit(failures ? 1 : 0);
+})().catch(async (e) => { if (E.SHOT) await lastPage?.screenshot({ path: E.SHOT }).catch(() => {}); console.log('ERROR', e.message.split('\n').slice(0, 3).join(' | ')); process.exit(2); });
