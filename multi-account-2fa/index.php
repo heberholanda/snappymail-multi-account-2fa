@@ -77,7 +77,7 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 		if ($bResult && $oAccount instanceof AdditionalAccount) {
 			$this->authorize(
 				$this->normalize($oAccount->ParentEmail()),
-				$this->normalize($oAccount->Email()),
+				$oAccount->Email(),
 				\trim((string) $this->jsonParam('totp_code', '')),
 				!empty($this->jsonParam('totp_remember', '')),
 				$oAccount
@@ -88,8 +88,8 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	/** JSON: does this browser still need a code for the given linked account? */
 	public function DoStatus(): array
 	{
-		[$sMain, $sLinked] = $this->linkedFromRequest();
-		$sSecret = $this->secretOf($sLinked);
+		[$sMain, $sLinked, $oLinked] = $this->linkedFromRequest();
+		$sSecret = $this->secretOf($oLinked->Email());
 		if (null === $sSecret) {
 			$sState = $this->Config()->Get('plugin', 'require_enrolled', true) ? 'not-enrolled' : 'trusted';
 		} else {
@@ -101,8 +101,8 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	/** JSON: check a code and remember this browser. */
 	public function DoVerify(): array
 	{
-		[$sMain, $sLinked, $oLinked] = $this->linkedFromRequest();
-		$this->authorize($sMain, $sLinked,
+		[$sMain, , $oLinked] = $this->linkedFromRequest();
+		$this->authorize($sMain, $oLinked->Email(),
 			\trim((string) $this->jsonParam('totp_code', '')),
 			!empty($this->jsonParam('totp_remember', '')),
 			$oLinked);
@@ -112,9 +112,10 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	/**
 	 * @throws ClientException unless this browser is trusted or the code is right
 	 */
-	private function authorize(string $sMain, string $sLinked, string $sCode, bool $bRemember, ?Account $oAccount = null): void
+	private function authorize(string $sMain, string $sAddress, string $sCode, bool $bRemember, ?Account $oAccount = null): void
 	{
-		$sSecret = $this->secretOf($sLinked);
+		$sSecret = $this->secretOf($sAddress);
+		$sLinked = $this->normalize($sAddress);
 		if (null === $sSecret) {
 			if ($this->Config()->Get('plugin', 'require_enrolled', true)) {
 				$this->refuse('not-enrolled', 'Sign in to this account directly and set up 2-step verification first.');
@@ -167,7 +168,12 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	/** Secret of an account that has 2FA enabled (official two-factor-auth plugin), else null. */
 	private function secretOf(string $sEmail): ?string
 	{
-		$aData = $this->decode((string) $this->storage()->Get($sEmail, StorageType::CONFIG, 'two_factor'));
+		$sData = (string) $this->storage()->Get($sEmail, StorageType::CONFIG, 'two_factor');
+		// Storage paths are case sensitive: try the address as given, then in lower case.
+		if ('' === $sData && \strtolower($sEmail) !== $sEmail) {
+			$sData = (string) $this->storage()->Get(\strtolower($sEmail), StorageType::CONFIG, 'two_factor');
+		}
+		$aData = $this->decode($sData);
 		return !empty($aData['Enable']) && !empty($aData['Secret']) ? (string) $aData['Secret'] : null;
 	}
 
