@@ -20,7 +20,7 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 		NAME     = 'Multi-Account 2FA',
 		AUTHOR   = 'Heber Holanda',
 		URL      = 'https://github.com/heberholanda/snappymail-multi-account-2fa',
-		VERSION  = '1.2.0',
+		VERSION  = '1.3.0',
 		RELEASE  = '2026-12-11',
 		REQUIRED = '3.3.1',
 		CATEGORY = 'Login',
@@ -47,6 +47,8 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 		$this->addHook('sieve.after-login', 'GuardLogin');
 		$this->addJsonHook('LinkedTwoFactorStatus', 'DoStatus');
 		$this->addJsonHook('LinkedTwoFactorVerify', 'DoVerify');
+		$this->addJsonHook('LinkedSignOut', 'DoSignOut');
+		$this->addHook('login.success', 'ForgetLinked');
 	}
 
 	protected function configMapping(): array
@@ -107,6 +109,42 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 			!empty($this->jsonParam('totp_remember', '')),
 			$oLinked);
 		return $this->jsonResponse(__FUNCTION__, true);
+	}
+
+	/**
+	 * JSON: sign out of the account in use only.
+	 * An additional account is unlinked and the session goes back to the main account.
+	 * Signing out of the main account ends the session, which also holds the others,
+	 * so they are unlinked too: nothing stays stored for the next sign-in.
+	 */
+	public function DoSignOut(): array
+	{
+		$oActions = $this->Manager()->Actions();
+		$oMain = $oActions->getMainAccountFromToken();
+		$oActive = $oActions->getAccountFromToken();
+		$aAccounts = $oActions->GetAccounts($oMain);
+		if ($oActive instanceof AdditionalAccount) {
+			$sActive = $this->normalize($oActive->Email());
+			foreach (\array_keys($aAccounts) as $sEmail) {
+				if ($this->normalize((string) $sEmail) === $sActive) {
+					unset($aAccounts[$sEmail]);
+				}
+			}
+			$oActions->SetAccounts($oMain, $aAccounts);
+			\SnappyMail\Cookies::clear(\RainLoop\Actions::AUTH_ADDITIONAL_TOKEN_KEY);
+			return $this->jsonResponse(__FUNCTION__, 'account');
+		}
+		$aAccounts && $oActions->SetAccounts($oMain, []);
+		return $this->jsonResponse(__FUNCTION__, 'main');
+	}
+
+	/** Hook: a main account signed in; accounts linked in an earlier session are not carried over. */
+	public function ForgetLinked(Account $oAccount): void
+	{
+		$oActions = $this->Manager()->Actions();
+		if ($oAccount instanceof \RainLoop\Model\MainAccount && $oActions->GetAccounts($oAccount)) {
+			$oActions->SetAccounts($oAccount, []);
+		}
 	}
 
 	/**

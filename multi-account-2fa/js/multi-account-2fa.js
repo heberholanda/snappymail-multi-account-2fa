@@ -94,6 +94,17 @@
 		if ('SystemDropDown' !== vm?.viewModelTemplateID) {
 			return;
 		}
+		// "Sign out" only leaves the account in use; the others stay signed in.
+		const logout = vm.logoutClick;
+		vm.logoutClick = async () => {
+			const answer = await request('LinkedSignOut', {});
+			if ('account' === answer.result) {
+				rl.route.root();
+				setTimeout(() => location.reload(), 1);
+			} else {
+				logout.call(vm);
+			}
+		};
 		const original = vm.accountClick;
 		vm.accountClick = (account, event) => {
 			if (!account?.email || 0 !== event.button || !account.isAdditional?.()) {
