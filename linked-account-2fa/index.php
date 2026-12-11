@@ -33,6 +33,8 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 		$this->addHook('imap.after-login', 'GuardLogin');
 		$this->addHook('smtp.after-login', 'GuardLogin');
 		$this->addHook('sieve.after-login', 'GuardLogin');
+		$this->addJsonHook('LinkedTwoFactorStatus', 'DoStatus');
+		$this->addJsonHook('LinkedTwoFactorVerify', 'DoVerify');
 	}
 
 	protected function configMapping(): array
@@ -69,6 +71,30 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 				$oAccount
 			);
 		}
+	}
+
+	/** JSON: does this browser still need a code for the given linked account? */
+	public function DoStatus(): array
+	{
+		[$sMain, $sLinked] = $this->linkedFromRequest();
+		$sSecret = $this->secretOf($sLinked);
+		if (null === $sSecret) {
+			$sState = $this->Config()->Get('plugin', 'require_enrolled', true) ? 'not-enrolled' : 'trusted';
+		} else {
+			$sState = $this->isTrusted($sMain, $sLinked, $sSecret) ? 'trusted' : 'required';
+		}
+		return $this->jsonResponse(__FUNCTION__, $sState);
+	}
+
+	/** JSON: check a code and remember this browser. */
+	public function DoVerify(): array
+	{
+		[$sMain, $sLinked, $oLinked] = $this->linkedFromRequest();
+		$this->authorize($sMain, $sLinked,
+			\trim((string) $this->jsonParam('totp_code', '')),
+			!empty($this->jsonParam('totp_remember', '')),
+			$oLinked);
+		return $this->jsonResponse(__FUNCTION__, true);
 	}
 
 	/**
@@ -198,6 +224,22 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	}
 
 	// ------------------------------------------------------------- helpers
+
+	/** Signed-in main account and one of ITS linked accounts: no probing of arbitrary mailboxes. */
+	private function linkedFromRequest(): array
+	{
+		$oActions = $this->Manager()->Actions();
+		$oMain = $oActions->getMainAccountFromToken();
+		$sLinked = $this->normalize((string) $this->jsonParam('email', ''));
+		foreach ($oActions->GetAccounts($oMain) as $sEmail => $aAccount) {
+			if ($this->normalize((string) $sEmail) === $sLinked) {
+				// Only used to name it in the auth log; creating it does not connect anywhere.
+				$oLinked = AdditionalAccount::NewInstanceFromTokenArray($oActions, $aAccount);
+				return [$this->normalize($oMain->Email()), $sLinked, $oLinked];
+			}
+		}
+		throw new ClientException(Notifications::AccountDoesNotExist);
+	}
 
 	private function normalize(string $sEmail): string
 	{
