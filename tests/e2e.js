@@ -214,6 +214,18 @@ async function switchTo(page, email) {
   a = await request(second.page, 'LinkedTwoFactorStatus', { email: 'nobody@' + email.split('@')[1] });
   check('cannot probe accounts that are not linked', !a.ok);
 
+  // A new secret on the linked account revokes remembered browsers.
+  const third = await open(browser);
+  await login(third.page, LINKED, await code(LINKED));
+  await closeDialogs(third.page);
+  await request(third.page, 'CreateTwoFactorSecret', { Code: await code(LINKED) });
+  const renewed = await request(third.page, 'ShowTwoFactorSecret', { Code: await code(LINKED) });
+  const fresh = await request(third.page, 'EnableTwoFactor', { Enable: '1' });
+  await third.context.close();
+  await second.context.addCookies([trust]);
+  a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('a new secret revokes the remembered browser', fresh.ok && !a.ok && a.text.includes('linked-2fa'), `${renewed.ok} ${a.text}`);
+
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
   process.exit(failures ? 1 : 0);
