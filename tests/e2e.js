@@ -196,6 +196,24 @@ async function switchTo(page, email) {
   a = await core(second.page, 'AccountSwitch', { Email: email });
   check('a tampered cookie is refused', !a.ok && a.text.includes('linked-2fa'), a.text);
 
+  // The linked account keeps its own login requirement.
+  const direct = await open(browser);
+  await direct.page.fill('input[name=Email]', LINKED.email);
+  await direct.page.fill('input[name=Password]', LINKED.password);
+  await direct.page.click('.buttonLogin');
+  await direct.page.waitForTimeout(8000);
+  check('direct login to the linked account still needs its code', await direct.page.locator('input[name=Password]').isVisible());
+  await direct.context.close();
+
+  // Lock after repeated wrong codes.
+  let last;
+  for (let i = 0; i < 6; i++) last = await request(second.page, 'LinkedTwoFactorVerify', { email, totp_code: wrongCode(LINKED) });
+  check('linking locks after repeated wrong codes', last.text.includes('linked-2fa:locked'), last.text);
+  a = await request(second.page, 'LinkedTwoFactorVerify', { email, totp_code: await code(LINKED) });
+  check('even the right code waits out the lock', !a.ok && a.text.includes('linked-2fa:locked'), a.text);
+  a = await request(second.page, 'LinkedTwoFactorStatus', { email: 'nobody@' + email.split('@')[1] });
+  check('cannot probe accounts that are not linked', !a.ok);
+
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
   process.exit(failures ? 1 : 0);
