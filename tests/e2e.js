@@ -4,6 +4,7 @@
 //   LINKED_EMAIL=b@y.test LINKED_PASSWORD=... node e2e.js          (npm i playwright-core)
 const { chromium } = require('playwright-core');
 const crypto = require('crypto');
+const { execFileSync } = require('child_process');
 
 const E = process.env;
 const BASE = E.BASE_URL || 'http://localhost:8888/';
@@ -74,7 +75,7 @@ const core = (page, action, params, verb = 'POST') => page.evaluate(async ([a, p
   const raw = await res.text();
   let data = {};
   try { data = JSON.parse(raw); } catch (e) { /* not JSON */ }
-  return { ok: !!data.Result, text: data.messageAdditional || data.message || raw.slice(0, 80) };
+  return { ok: !!data.Result, code: data.ErrorCode, text: data.messageAdditional || data.message || raw.slice(0, 80) };
 }, [action, params, verb]);
 
 async function enrol(browser, account) {
@@ -108,7 +109,34 @@ async function addLinked(page, password, totpCode) {
   await popup.locator('.buttonAddAccount').click();
   const body = await (await answer).json();
   await page.waitForTimeout(1500);
-  return { ok: !!body.Result, text: body.messageAdditional || '' };
+  const alert = popup.locator('.alert');
+  const shown = (await alert.isVisible().catch(() => false)) ? (await alert.innerText()).replace(/\s+/g, ' ') : '';
+  return { ok: !!body.Result, text: body.messageAdditional || '', shown };
+}
+// Domain of the linked account sends through PHP mail() (SNAPPYMAIL_CONTAINER: the docker container
+// of the throwaway webmail, to edit its domain file). Without it those checks are skipped.
+function setPhpMail(on) {
+  const file = `/var/lib/snappymail/_data_/_default_/domains/${LINKED.email.split('@')[1]}.json`;
+  execFileSync('docker', ['exec', E.SNAPPYMAIL_CONTAINER, 'php', '-r',
+    '$f=$argv[1]; $d=json_decode(file_get_contents($f),true); if ($argv[2]) { $d["SMTP"]["usePhpMail"]=true; } else { unset($d["SMTP"]["usePhpMail"]); } file_put_contents($f, json_encode($d, JSON_PRETTY_PRINT));',
+    file, on ? '1' : ''], { stdio: 'pipe' });
+}
+const sendMail = (page, from) => core(page, 'SendMessage', { from, to: MAIN.email, subject: 'multi-account-2fa test', plain: 'test' });
+// The linked account is the one in use, the browser is no longer trusted (no cookie), mail() is the transport.
+async function phpMailChecks(context, page, email, trustCookies) {
+  if (!E.SNAPPYMAIL_CONTAINER) { console.log('SKIP  PHP mail checks (set SNAPPYMAIL_CONTAINER)'); return; }
+  check('PHP mail checks start on the linked account', await activeAccount(page) === email, await activeAccount(page));
+  setPhpMail(true);
+  try {
+    let a = await sendMail(page, email);
+    console.log(`      trusted send: ok=${a.ok} code=${a.code} ${a.text}`);
+    check('control: PHP mail send is not refused by the guard in a remembered browser', !/AuthError|linked-2fa/.test(a.text), a.text);
+    for (const c of trustCookies) await context.clearCookies({ name: c.name });
+    a = await sendMail(page, email);
+    console.log(`      untrusted send: ok=${a.ok} code=${a.code} ${a.text}`);
+    check('PHP mail send is refused when the browser is no longer trusted', !a.ok && /AuthError|linked-2fa/.test(a.text), a.text);
+    await context.addCookies(trustCookies);
+  } finally { setPhpMail(false); }
 }
 async function switchTo(page, email) {
   await menu(page, email.split('@')[1]);
@@ -124,14 +152,18 @@ async function switchTo(page, email) {
 
   let r = await addLinked(first.page, LINKED.password, '');
   check('cannot link an account that has no 2FA yet', !r.ok && r.text.includes('linked-2fa:not-enrolled'), r.text);
+  check('the add form says so in plain words, without the code', r.shown.includes(`Sign in to ${LINKED.email} directly`) && !r.shown.includes('linked-2fa'), r.shown);
   await enrol(browser, LINKED);
 
   r = await addLinked(first.page, LINKED.password, '');
   check('adding without the code is refused', !r.ok && r.text.includes('linked-2fa:required'), r.text);
+  check('the add form asks for a valid code, without the marker', r.shown.includes('Wrong code.') && !r.shown.includes('linked-2fa'), r.shown);
   r = await addLinked(first.page, LINKED.password, wrongCode(LINKED));
   check('adding with a wrong code is refused', !r.ok && r.text.includes('linked-2fa:invalid'), r.text);
+  check('the add form shows the translated message for a wrong code', r.shown.includes('Wrong code.') && !r.shown.includes('linked-2fa') && !r.shown.includes(' - '), r.shown);
   r = await addLinked(first.page, LINKED.password + 'x', wrongCode(LINKED));
   check('wrong password says nothing about the code', !r.ok && !r.text.includes('linked-2fa'), r.text);
+  check('the add form shows no code message for a wrong password', !r.shown.includes('linked-2fa') && !r.shown.includes('Wrong code'), r.shown);
   r = await addLinked(first.page, LINKED.password, await code(LINKED));
   check('adding with the right code works', r.ok, r.text);
 
@@ -187,6 +219,8 @@ async function switchTo(page, email) {
   await second.page.waitForTimeout(7000);
   check('wrong code keeps the dialog open', await dialog.count() === 1);
   check('wrong code shows an error message', await dialog.locator('.error').isVisible());
+  const dialogText = (await dialog.locator('.error').innerText()).trim();
+  check('the dialog message is the translated text, without the marker', dialogText === 'Wrong code.', dialogText);
   await dialog.locator('input[name=code]').fill(await code(LINKED));
   await dialog.locator('[type=submit]').click();
   await second.page.waitForTimeout(5000);
@@ -197,6 +231,8 @@ async function switchTo(page, email) {
   await switchTo(second.page, MAIN.email);
   await switchTo(second.page, email);
   check('no second prompt in that browser', await dialog.count() === 0 && await activeAccount(second.page) === email);
+  const kept = (await second.context.cookies()).filter((c) => c.name.startsWith('sm2fa_'));
+  await phpMailChecks(second.context, second.page, email, kept);
   await switchTo(second.page, MAIN.email);
 
   // Positive controls: the same hand-made calls work in a remembered browser, so the refusals mean something.
