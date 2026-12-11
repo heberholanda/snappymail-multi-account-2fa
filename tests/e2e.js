@@ -162,6 +162,12 @@ async function switchTo(page, email) {
   await switchTo(second.page, email);
   const dialog = second.page.locator('dialog.linked-2fa');
   check('menu switch asks for the code', await dialog.count() === 1);
+  // Playwright treats a transparent element as visible, so check what a person would see.
+  const seen = await dialog.evaluate((d) => {
+    const style = getComputedStyle(d), box = d.getBoundingClientRect();
+    return style.opacity === '1' && style.backgroundColor !== 'rgba(0, 0, 0, 0)' && box.top >= 0 && box.height > 100;
+  });
+  check('the code dialog is really visible', seen);
   await dialog.locator('.cancel').click();
   check('cancel stays on the main account', await activeAccount(second.page) === MAIN.email);
   await switchTo(second.page, email);
@@ -169,6 +175,7 @@ async function switchTo(page, email) {
   await dialog.locator('[type=submit]').click();
   await second.page.waitForTimeout(7000);
   check('wrong code keeps the dialog open', await dialog.count() === 1);
+  check('wrong code shows an error message', await dialog.locator('.error').isVisible());
   await dialog.locator('input[name=code]').fill(await code(LINKED));
   await dialog.locator('[type=submit]').click();
   await second.page.waitForTimeout(5000);
