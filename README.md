@@ -85,6 +85,12 @@ Backup codes work for a direct sign-in, **not** for linking: use the authenticat
 
 To remove a link, delete the account in Settings → Accounts. The mailbox itself is not touched.
 
+### Signing out
+
+- **Logout** while a linked account is open signs out of **that account only**. It is unlinked, and you land on the main account; the other linked accounts stay open.
+- **Logout** on the main account ends the session. SnappyMail keeps the linked accounts inside the main session (their passwords are encrypted with its key), so they go too.
+- Each sign-in of the main account starts with **no linked accounts**; add them again (the remembered browser skips the code). A sign-in in another browser also resets the list.
+
 ## Settings
 
 Admin → Extensions → Linked Account 2FA, or `<data>/_data_/_default_/configs/plugin-multi-account-2fa.json`:
