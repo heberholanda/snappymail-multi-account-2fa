@@ -1,6 +1,6 @@
 (rl => {
 	// The server enforces the rule; this only asks for the code at the right moment.
-	const NS = 'PLUGIN_LINKED_2FA/',
+	const NS = 'PLUGIN_MULTI_ACCOUNT_2FA/',
 		t = key => rl.i18n(NS + key),
 
 		request = (action, params) => new Promise(resolve =>
