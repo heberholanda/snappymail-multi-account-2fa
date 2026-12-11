@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 — 2026-12-11
+
+- Translations for every language SnappyMail ships (38). `node tests/langs.js` checks they stay complete.
+
 ## 1.1.0 — 2026-12-11
 
 - **Renamed** the plugin folder from `linked-account-2fa` to `multi-account-2fa`. To upgrade: copy the new folder, update `enabled_list`, then delete the old folder. Remembered browsers stay valid. Settings saved in `plugin-linked-account-2fa.json` move to `plugin-multi-account-2fa.json`.
