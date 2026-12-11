@@ -1,0 +1,118 @@
+// End-to-end test against a THROWAWAY SnappyMail. Needs two mailboxes that have no 2FA yet,
+// the two-factor-auth plugin with enforcement on, and linked-account-2fa enabled.
+//   BASE_URL=http://localhost:8888/ MAIN_EMAIL=a@x.test MAIN_PASSWORD=... \
+//   LINKED_EMAIL=b@y.test LINKED_PASSWORD=... node e2e.js          (npm i playwright-core)
+const { chromium } = require('playwright-core');
+const crypto = require('crypto');
+
+const E = process.env;
+const BASE = E.BASE_URL || 'http://localhost:8888/';
+const MAIN = { email: E.MAIN_EMAIL, password: E.MAIN_PASSWORD };
+const LINKED = { email: E.LINKED_EMAIL, password: E.LINKED_PASSWORD };
+let failures = 0;
+let lastPage; // screenshot of it on errors, if SHOT is set
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + extra}`); };
+
+function totp(secret, offset) {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of secret) bits += abc.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + offset));
+  const h = crypto.createHmac('sha1', key).update(msg).digest(), o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+const used = new Set();
+// A code the server has not seen yet (it refuses replays); waits for the next window if needed.
+async function code(account) {
+  for (;;) {
+    for (const offset of [0, 1, -1]) {
+      const c = totp(account.secret, offset);
+      if (!used.has(account.email + c)) { used.add(account.email + c); return c; }
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+const wrongCode = (account) => ['000000', '111111', '222222', '333333'].find((c) => ![-1, 0, 1].some((o) => totp(account.secret, o) === c));
+
+async function closeDialogs(page) {
+  await page.waitForTimeout(1500);
+  const identity = page.locator('#rl-popups dialog[open]:not(.linked-2fa)');
+  if (await identity.count()) {
+    const name = identity.first().locator('input:visible').first();
+    if (await name.count()) await name.fill('Test').catch(() => {});
+    await identity.first().locator('button:has-text("Save")').first().click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    await page.keyboard.press('Escape');
+  }
+}
+async function open(browser) {
+  const context = await browser.newContext({ locale: 'en-US' });
+  const page = await context.newPage();
+  lastPage = page;
+  page.on('dialog', (d) => { page.lastAlert = d.message(); d.accept(); });
+  await page.goto(BASE);
+  await page.waitForSelector('input[name=Email]');
+  return { context, page };
+}
+async function login(page, account, totpCode) {
+  await page.fill('input[name=Email]', account.email);
+  await page.fill('input[name=Password]', account.password);
+  await page.fill('input[name=totp_code]', totpCode);
+  await page.click('.buttonLogin');
+  await page.waitForSelector('#top-system-dropdown-id', { timeout: 30000 });
+}
+const request = (page, action, params) => page.evaluate(([a, p]) => new Promise((resolve) =>
+  rl.pluginRemoteRequest((iError, data) => resolve({ ok: !iError && !!data?.Result, result: data?.Result, text: data?.messageAdditional || '' }), a, p)), [action, params]);
+
+// Calls a core SnappyMail action the way a hand-made request would (pluginRemoteRequest cannot:
+// it prefixes "Plugin"). `verb` is the HTTP method.
+const core = (page, action, params, verb = 'POST') => page.evaluate(async ([a, p, v]) => {
+  const res = await fetch('?/Json/&q[]=/0/', { method: v, headers: { 'Content-Type': 'application/json', 'X-SM-Token': rl.settings.get('System').token },
+    body: JSON.stringify({ Action: a, ...p }) });
+  const raw = await res.text();
+  let data = {};
+  try { data = JSON.parse(raw); } catch (e) { /* not JSON */ }
+  return { ok: !!data.Result, text: data.messageAdditional || data.message || raw.slice(0, 80) };
+}, [action, params, verb]);
+
+async function enrol(browser, account) {
+  const { context, page } = await open(browser);
+  await login(page, account, '');
+  const created = await request(page, 'CreateTwoFactorSecret', {});
+  account.secret = created.result?.Secret;
+  const enabled = await request(page, 'EnableTwoFactor', { Enable: '1' });
+  check(`${account.email}: own 2FA set up`, !!account.secret && enabled.ok);
+  await context.close();
+}
+async function mainSession(browser) {
+  const s = await open(browser);
+  await login(s.page, MAIN, await code(MAIN));
+  await closeDialogs(s.page);
+  return s;
+}
+const activeAccount = (page) => page.locator('#top-system-dropdown-id .accountPlace').first().getAttribute('title');
+async function menu(page, text) {
+  lastPage = page;
+  await page.locator('#top-system-dropdown-id:visible').first().click();
+  await page.locator('menu.dropdown-menu a:visible', { hasText: text }).first().click();
+}
+async function addLinked(page, password, totpCode) {
+  const popup = page.locator('#V-PopupsAccount');
+  if (!(await popup.locator('input[name=email]').isVisible().catch(() => false))) await menu(page, 'Add Account');
+  await popup.locator('input[name=email]').fill(LINKED.email);
+  await popup.locator('input[name=password]').fill(password);
+  await popup.locator('input[name=totp_code]').fill(totpCode);
+  const answer = page.waitForResponse((r) => r.url().includes('/?/Json/') && (r.request().postData() || '').includes('AccountSetup'));
+  await popup.locator('.buttonAddAccount').click();
+  const body = await (await answer).json();
+  await page.waitForTimeout(1500);
+  return { ok: !!body.Result, text: body.messageAdditional || '' };
+}
+async function switchTo(page, email) {
+  await menu(page, email.split('@')[1]);
+  await page.waitForTimeout(3500);
+  await closeDialogs(page); // first visit to an account asks for its display name
+}
+
