@@ -66,4 +66,20 @@
 			alert(t('not-enrolled' === state ? 'NOT_ENROLLED' : 'UNAVAILABLE').replace('%EMAIL%', email));
 			return false;
 		};
+
+	// Before the bindings are applied, so the menu uses the wrapped handler.
+	addEventListener('rl-view-model.create', e => {
+		const vm = e.detail;
+		if ('SystemDropDown' !== vm?.viewModelTemplateID) {
+			return;
+		}
+		const original = vm.accountClick;
+		vm.accountClick = (account, event) => {
+			if (!account?.email || 0 !== event.button || !account.isAdditional?.()) {
+				return original.call(vm, account, event);
+			}
+			allow(account.email).then(ok => ok && original.call(vm, account, event));
+			return false; // knockout: prevent the default action
+		};
+	});
 })(window.rl);
