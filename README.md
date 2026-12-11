@@ -12,6 +12,8 @@ This plugin closes that gap. The mailboxes stay independent: each has its own pa
 | Linked account asks its own code | no | yes, once per browser |
 | Switching afterwards | one click | one click |
 
+![Asking for the code of a linked account](docs/code-dialog.png)
+
 ## What it does
 
 - **Adding an account** needs its password **and** its current code.
