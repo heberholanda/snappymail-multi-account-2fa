@@ -167,9 +167,27 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	/** Secret of an account that has 2FA enabled (official two-factor-auth plugin), else null. */
 	private function secretOf(string $sEmail): ?string
 	{
-		$aData = \json_decode((string) $this->storage()->Get($sEmail, StorageType::CONFIG, 'two_factor'), true);
-		return \is_array($aData) && !empty($aData['Enable']) && !empty($aData['Secret'])
-			? (string) $aData['Secret'] : null;
+		$aData = $this->decode((string) $this->storage()->Get($sEmail, StorageType::CONFIG, 'two_factor'));
+		return !empty($aData['Enable']) && !empty($aData['Secret']) ? (string) $aData['Secret'] : null;
+	}
+
+	/** Reads the data like two-factor-auth does, including the formats of its older versions. */
+	private function decode(string $sData): array
+	{
+		if ('' !== $sData && !\str_contains($sData, 'User')) {
+			$sData = (string) \MailSo\Base\Utils::UrlSafeBase64Decode($sData);
+			if ('' !== $sData) {
+				$sKey = \md5(APP_SALT);
+				$sData = (string) (\is_callable('xxtea_decrypt')
+					? \xxtea_decrypt($sData, $sKey)
+					: \MailSo\Base\Xxtea::decrypt($sData, $sKey));
+			}
+		}
+		$mData = \json_decode($sData, true);
+		if (!\is_array($mData)) {
+			$mData = @\unserialize($sData, ['allowed_classes' => false]);
+		}
+		return \is_array($mData) ? $mData : [];
 	}
 
 	// ------------------------------------------------------------- remembered browser
