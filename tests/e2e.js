@@ -1,5 +1,5 @@
 // End-to-end test against a THROWAWAY SnappyMail. Needs two mailboxes that have no 2FA yet,
-// the two-factor-auth plugin with enforcement on, and linked-account-2fa enabled.
+// the two-factor-auth plugin with enforcement on, and multi-account-2fa enabled.
 //   BASE_URL=http://localhost:8888/ MAIN_EMAIL=a@x.test MAIN_PASSWORD=... \
 //   LINKED_EMAIL=b@y.test LINKED_PASSWORD=... node e2e.js          (npm i playwright-core)
 const { chromium } = require('playwright-core');
