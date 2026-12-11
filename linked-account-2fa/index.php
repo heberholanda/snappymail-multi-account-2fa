@@ -64,6 +64,33 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 
 	// ------------------------------------------------------------- remembered browser
 
+	private function rememberDays(): int
+	{
+		return \max(1, (int) $this->Config()->Get('plugin', 'remember_days', 30));
+	}
+
+	private function cookieName(string $sMain, string $sLinked): string
+	{
+		return 'sm2fa_' . \substr(\hash('sha256', $sMain . "\0" . $sLinked), 0, 20);
+	}
+
+	private function key(): string
+	{
+		return \hash('sha256', APP_SALT . self::MARKER, true);
+	}
+
+	private function sign(string $sData): string
+	{
+		return \hash_hmac('sha256', $sData, $this->key());
+	}
+
+	private function fingerprint(string $sSecret): string
+	{
+		return \substr(\hash_hmac('sha256', $sSecret, $this->key()), 0, 16);
+	}
+
+	// ------------------------------------------------------------- helpers
+
 	private function normalize(string $sEmail): string
 	{
 		return \strtolower(\SnappyMail\IDN::emailToAscii(\trim($sEmail)));
