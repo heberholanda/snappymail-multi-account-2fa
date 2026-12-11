@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-11
+
+- **Logout is per account.** Signing out of a linked account signs out of it alone and keeps the others open; signing out of the main account ends the session as before.
+- Linked accounts no longer come back by themselves: each sign-in of the main account starts with none, and signing out clears them.
+- Tests: sign-out scenarios added to `tests/e2e.js`.
+
 ## 1.2.0 — 2026-12-11
 
 - Translations for every language SnappyMail ships (38). `node tests/langs.js` checks they stay complete.
