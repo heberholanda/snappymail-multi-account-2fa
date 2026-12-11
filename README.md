@@ -140,8 +140,6 @@ Read these before relying on it.
 
 `tests/e2e.js` runs 31 checks in a real browser, including direct API calls, a tampered cookie, the attempt lock and revocation. Use a **throwaway** installation: it creates 2FA secrets.
 
-`node tests/langs.js` checks that all 38 languages SnappyMail ships have a complete translation file.
-
 It needs two mailboxes without 2FA, `force_two_factor_auth` enabled in the Two Factor Authentication plugin, both plugins enabled and an English interface.
 
 ```bash
@@ -152,6 +150,8 @@ LINKED_EMAIL=b@example.test LINKED_PASSWORD=... \
 npm test
 ```
 
+
+`node tests/langs.js` needs nothing installed and checks that all 38 languages SnappyMail ships have a complete translation file.
 Set `BROWSER_CHANNEL=chrome` to use Chrome instead of Edge, and `SHOT=fail.png` to capture the screen on an error.
 
 ## Contributing
