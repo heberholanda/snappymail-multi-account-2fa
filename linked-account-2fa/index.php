@@ -30,6 +30,7 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	public function Init(): void
 	{
 		$this->UseLangs(true);
+		$this->addJs('js/linked-account-2fa.js');
 		$this->addHook('imap.after-login', 'GuardLogin');
 		$this->addHook('smtp.after-login', 'GuardLogin');
 		$this->addHook('sieve.after-login', 'GuardLogin');
