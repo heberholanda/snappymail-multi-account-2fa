@@ -34,3 +34,39 @@ This plugin closes that gap. The mailboxes stay independent: each has its own pa
 | two-factor-auth | 2.20.0 |
 
 Other versions may work; run the [test](#testing) before relying on them.
+
+## Installation
+
+The plugin folder must be named `linked-account-2fa`.
+
+### 1. Copy the folder
+
+```bash
+git clone https://github.com/heberholanda/snappymail-multi-account-2fa.git
+cp -r snappymail-multi-account-2fa/linked-account-2fa <data>/_data_/_default_/plugins/
+chown -R www-data:www-data <data>/_data_/_default_/plugins/linked-account-2fa
+```
+
+With the Docker image:
+
+```bash
+docker cp snappymail-multi-account-2fa/linked-account-2fa <container>:/var/lib/snappymail/_data_/_default_/plugins/
+docker exec <container> chown -R www-data:www-data /var/lib/snappymail/_data_/_default_/plugins
+```
+
+### 2. Enable it
+
+Install **Two Factor Authentication** first (Admin → Extensions). Then, in `<data>/_data_/_default_/configs/application.ini`:
+
+```ini
+[webmail]
+allow_additional_accounts = On
+
+[plugins]
+enable = On
+enabled_list = "two-factor-auth,linked-account-2fa"
+```
+
+The admin panel offers the same switches (Extensions, and the additional accounts option). The `application.ini` route is the one that was tested.
+
+> **If you ever disable or remove this plugin, disable additional accounts too.** Otherwise linked accounts open without their code again.
