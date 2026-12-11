@@ -64,6 +64,42 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 
 	// ------------------------------------------------------------- remembered browser
 
+	private function isTrusted(string $sMain, string $sLinked, string $sSecret): bool
+	{
+		$aParts = \explode('.', (string) \SnappyMail\Cookies::get($this->cookieName($sMain, $sLinked)));
+		if (2 !== \count($aParts) || !\hash_equals($this->sign($aParts[0]), $aParts[1])) {
+			return false;
+		}
+		$aData = \json_decode((string) \base64_decode($aParts[0]), true);
+		if (!\is_array($aData)
+			|| ($aData['m'] ?? '') !== $sMain
+			|| ($aData['l'] ?? '') !== $sLinked
+			|| ($aData['f'] ?? '') !== $this->fingerprint($sSecret) // a new secret revokes
+			|| ($aData['e'] ?? 0) < \time()
+		) {
+			return false;
+		}
+		// Rolling expiry, renewed at most once a day.
+		if (!empty($aData['r']) && $aData['e'] < \time() + 86400 * ($this->rememberDays() - 1)) {
+			$this->trust($sMain, $sLinked, $sSecret, true);
+		}
+		return true;
+	}
+
+	private function trust(string $sMain, string $sLinked, string $sSecret, bool $bRemember): void
+	{
+		// Not remembered: a session cookie, valid for one day at most.
+		$iExpires = \time() + ($bRemember ? 86400 * $this->rememberDays() : 86400);
+		$sPayload = \base64_encode(\json_encode([
+			'm' => $sMain, 'l' => $sLinked, 'f' => $this->fingerprint($sSecret),
+			'e' => $iExpires, 'r' => $bRemember
+		]));
+		$sName = $this->cookieName($sMain, $sLinked);
+		$sValue = $sPayload . '.' . $this->sign($sPayload);
+		\SnappyMail\Cookies::set($sName, $sValue, $bRemember ? $iExpires : 0);
+		$_COOKIE[$sName] = $sValue; // visible to the rest of this request
+	}
+
 	private function rememberDays(): int
 	{
 		return \max(1, (int) $this->Config()->Get('plugin', 'remember_days', 30));
