@@ -145,7 +145,18 @@ async function switchTo(page, email) {
   // A second browser: knows the main password and code, not yet the linked code.
   const second = await mainSession(browser);
   const email = LINKED.email;
+  // A new sign-in of the main account starts with nothing linked, even though the first
+  // browser still has the account open.
   let a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('a new sign-in does not inherit linked accounts', !a.ok && !a.text.includes('linked-2fa'), a.text);
+  r = await addLinked(second.page, LINKED.password, await code(LINKED));
+  check('linking in the second browser works with the code', r.ok, r.text);
+  // Forget this browser, so the linked account is listed but its code is needed again.
+  for (const c of (await second.context.cookies()).filter((c) => c.name.startsWith('sm2fa_'))) {
+    await second.context.clearCookies({ name: c.name });
+  }
+  await second.page.reload(); await closeDialogs(second.page);
+  a = await core(second.page, 'AccountSwitch', { Email: email });
   check('API switch without code is refused', !a.ok && a.text.includes('linked-2fa'), a.text);
   a = await core(second.page, 'AccountUnread', { email });
   check('API unread counter is refused', !a.ok && a.text.includes('linked-2fa'), a.text);
@@ -198,6 +209,18 @@ async function switchTo(page, email) {
   await switchTo(second.page, MAIN.email);
   check('back on the main account after the controls', await activeAccount(second.page) === MAIN.email);
 
+  // Signing out leaves only the account in use.
+  await switchTo(second.page, email);
+  check('sign-out test starts on the linked account', await activeAccount(second.page) === email);
+  await menu(second.page, 'Logout');
+  await second.page.waitForSelector('#top-system-dropdown-id', { timeout: 30000 });
+  await closeDialogs(second.page);
+  check('signing out of a linked account keeps the main one signed in', await activeAccount(second.page) === MAIN.email, await activeAccount(second.page));
+  a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('the account that signed out is no longer linked', !a.ok && !a.text.includes('linked-2fa'), a.text);
+  r = await addLinked(second.page, LINKED.password, '');
+  check('linking it again works, this browser is still remembered', r.ok, r.text);
+
   // Tampering with the cookie.
   await second.context.addCookies([{ ...trust, value: trust.value.slice(0, -2) + (trust.value.endsWith('00') ? '11' : '00') }]);
   a = await core(second.page, 'AccountSwitch', { Email: email });
@@ -232,6 +255,18 @@ async function switchTo(page, email) {
   await second.context.addCookies([trust]);
   a = await core(second.page, 'AccountSwitch', { Email: email });
   check('a new secret revokes the remembered browser', fresh.ok && !a.ok && a.text.includes('linked-2fa'), `${renewed.ok} ${a.text}`);
+
+  // Signing out of the main account ends the session: nothing is linked on the next sign-in.
+  a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('control: the linked account is still listed before signing out', !a.ok && a.text.includes('linked-2fa'), a.text);
+  await second.page.reload(); await closeDialogs(second.page);
+  await switchTo(second.page, MAIN.email);
+  await menu(second.page, 'Logout');
+  await second.page.waitForSelector('input[name=Email]', { timeout: 30000 });
+  await login(second.page, MAIN, await code(MAIN));
+  await closeDialogs(second.page);
+  a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('after signing in again no account is linked', !a.ok && !a.text.includes('linked-2fa'), a.text);
 
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
