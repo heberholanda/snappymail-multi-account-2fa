@@ -150,9 +150,9 @@ LINKED_EMAIL=b@example.test LINKED_PASSWORD=... \
 npm test
 ```
 
+Set `BROWSER_CHANNEL=chrome` to use Chrome instead of Edge, and `SHOT=fail.png` to capture the screen on an error.
 
 `node tests/langs.js` needs nothing installed and checks that all 38 languages SnappyMail ships have a complete translation file.
-Set `BROWSER_CHANNEL=chrome` to use Chrome instead of Edge, and `SHOT=fail.png` to capture the screen on an error.
 
 ## Contributing
 
