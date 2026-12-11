@@ -8,5 +8,49 @@
 				result: iError ? null : data?.Result,
 				reason: (data?.messageAdditional || '').match(/linked-2fa:([a-z-]+)/)?.[1] || ''
 			}), action, params)
-		);
+		),
+
+		// Dialog asking for the code of `email`; resolves true once the server accepted it.
+		askCode = email => new Promise(resolve => {
+			const dialog = document.createElement('dialog');
+			dialog.className = 'linked-2fa';
+			dialog.style.cssText = 'padding:20px;border:1px solid #8888;border-radius:12px;max-width:340px';
+			dialog.innerHTML = '<form method="dialog">'
+				+ '<h3 style="margin-top:0"></h3><p class="who"></p>'
+				+ '<input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required'
+				+ ' autocomplete="one-time-code" style="width:100%;box-sizing:border-box">'
+				+ '<label style="display:block;margin:10px 0"><input name="remember" type="checkbox" checked> <span></span></label>'
+				+ '<p class="error" role="alert" style="color:#c5221f;min-height:1.4em"></p>'
+				+ '<button type="submit" class="btn" value="ok"></button> '
+				+ '<button type="button" class="btn cancel"></button>'
+				+ '</form>';
+			const form = dialog.querySelector('form'),
+				error = dialog.querySelector('.error'),
+				done = ok => { dialog.close(); dialog.remove(); resolve(ok); };
+			dialog.querySelector('h3').textContent = t('TITLE');
+			dialog.querySelector('.who').textContent = email;
+			dialog.querySelector('label span').textContent = t('REMEMBER');
+			dialog.querySelector('[type=submit]').textContent = t('VERIFY');
+			dialog.querySelector('.cancel').textContent = t('CANCEL');
+			dialog.querySelector('.cancel').addEventListener('click', () => done(false));
+			dialog.addEventListener('cancel', () => done(false));
+			form.addEventListener('submit', async event => {
+				event.preventDefault();
+				error.textContent = '';
+				const answer = await request('LinkedTwoFactorVerify', {
+					email,
+					totp_code: form.code.value.trim(),
+					totp_remember: form.remember.checked ? '1' : ''
+				});
+				if (true === answer.result) {
+					done(true);
+				} else {
+					error.textContent = t('locked' === answer.reason ? 'LOCKED' : 'INVALID');
+					form.code.select();
+				}
+			});
+			document.body.append(dialog);
+			dialog.showModal();
+			form.code.focus();
+		});
 })(window.rl);
