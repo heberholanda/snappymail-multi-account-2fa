@@ -81,3 +81,20 @@ The admin panel offers the same switches (Extensions, and the additional account
 Backup codes work for a direct sign-in, **not** for linking: use the authenticator code.
 
 To remove a link, delete the account in Settings → Accounts. The mailbox itself is not touched.
+
+## Settings
+
+Admin → Extensions → Linked Account 2FA, or `<data>/_data_/_default_/configs/plugin-linked-account-2fa.json`:
+
+```json
+{"plugin": {"remember_days": 30, "require_enrolled": true, "max_attempts": 5, "lock_minutes": 10}}
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `remember_days` | 30 | how long a browser is remembered |
+| `require_enrolled` | true | refuse to link accounts without 2FA; `false` links them freely |
+| `max_attempts` | 5 | wrong codes before linking that account is locked |
+| `lock_minutes` | 10 | lock duration and counting window |
+
+To make 2FA mandatory for everyone, use `force_two_factor_auth` of the Two Factor Authentication plugin.
