@@ -11,3 +11,13 @@ This plugin closes that gap. The mailboxes stay independent: each has its own pa
 | Several accounts in one session | yes | yes |
 | Linked account asks its own code | no | yes, once per browser |
 | Switching afterwards | one click | one click |
+
+## What it does
+
+- **Adding an account** needs its password **and** its current code.
+- An account without 2FA cannot be linked (configurable). Sign in to it directly once and set it up.
+- **On a new browser**, the first switch to a linked account asks for that account's code.
+- **Remember on this browser** lasts 30 days and is renewed on use. Unticked, it lasts for the browser session (one day at most).
+- **A new 2FA secret** on the linked account revokes every remembered browser.
+- **Wrong codes** lock linking for that account (5 attempts, 10 minutes) and are written to SnappyMail's auth log like failed logins, so fail2ban rules apply.
+- Interface texts in English and Brazilian Portuguese.
