@@ -54,6 +54,16 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 		];
 	}
 
+	/** Secret of an account that has 2FA enabled (official two-factor-auth plugin), else null. */
+	private function secretOf(string $sEmail): ?string
+	{
+		$aData = \json_decode((string) $this->storage()->Get($sEmail, StorageType::CONFIG, 'two_factor'), true);
+		return \is_array($aData) && !empty($aData['Enable']) && !empty($aData['Secret'])
+			? (string) $aData['Secret'] : null;
+	}
+
+	// ------------------------------------------------------------- remembered browser
+
 	private function normalize(string $sEmail): string
 	{
 		return \strtolower(\SnappyMail\IDN::emailToAscii(\trim($sEmail)));
