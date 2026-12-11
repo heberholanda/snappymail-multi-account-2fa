@@ -30,6 +30,9 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 	public function Init(): void
 	{
 		$this->UseLangs(true);
+		$this->addHook('imap.after-login', 'GuardLogin');
+		$this->addHook('smtp.after-login', 'GuardLogin');
+		$this->addHook('sieve.after-login', 'GuardLogin');
 	}
 
 	protected function configMapping(): array
@@ -52,6 +55,42 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 				->SetType(\RainLoop\Enumerations\PluginPropertyType::INT)
 				->SetDefaultValue(10),
 		];
+	}
+
+	/** Hook: runs after a successful IMAP/SMTP/Sieve login of any account. */
+	public function GuardLogin(Account $oAccount, $oClient, bool $bResult, $oSettings): void
+	{
+		if ($bResult && $oAccount instanceof AdditionalAccount) {
+			$this->authorize(
+				$this->normalize($oAccount->ParentEmail()),
+				$this->normalize($oAccount->Email()),
+				\trim((string) $this->jsonParam('totp_code', '')),
+				!empty($this->jsonParam('totp_remember', '')),
+				$oAccount
+			);
+		}
+	}
+
+	/**
+	 * @throws ClientException unless this browser is trusted or the code is right
+	 */
+	private function authorize(string $sMain, string $sLinked, string $sCode, bool $bRemember, ?Account $oAccount = null): void
+	{
+		$sSecret = $this->secretOf($sLinked);
+		if (null === $sSecret) {
+			if ($this->Config()->Get('plugin', 'require_enrolled', true)) {
+				$this->refuse('not-enrolled', 'Sign in to this account directly and set up 2-step verification first.');
+			}
+			return;
+		}
+		if ($this->isTrusted($sMain, $sLinked, $sSecret)) {
+			return;
+		}
+		if ('' === $sCode) {
+			$this->refuse('required', 'This account requires its own verification code.');
+		}
+		$this->checkCode($sLinked, $sSecret, $sCode, $oAccount);
+		$this->trust($sMain, $sLinked, $sSecret, $bRemember);
 	}
 
 	private function checkCode(string $sLinked, string $sSecret, string $sCode, ?Account $oAccount): void
