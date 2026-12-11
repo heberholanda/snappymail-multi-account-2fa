@@ -144,9 +144,9 @@ Read these before relying on it.
 
 ## Testing
 
-`tests/e2e.js` runs 31 checks in a real browser, including direct API calls, a tampered cookie, the attempt lock and revocation. Use a **throwaway** installation: it creates 2FA secrets.
+`tests/e2e.js` runs 47 checks in a real browser, including direct API calls, a tampered cookie, the attempt lock and revocation. Use a **throwaway** installation: it creates 2FA secrets.
 
-It needs two mailboxes without 2FA, `force_two_factor_auth` enabled in the Two Factor Authentication plugin, both plugins enabled and an English interface.
+It needs two mailboxes without 2FA, `force_two_factor_auth` enabled in the Two Factor Authentication plugin, both plugins enabled and an English interface. The PHP mail checks also need `SNAPPYMAIL_CONTAINER` (name of the throwaway webmail's docker container, to switch a domain to PHP mail); without it they are skipped.
 
 ```bash
 cd tests && npm install
