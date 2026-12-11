@@ -191,6 +191,11 @@ async function switchTo(page, email) {
   await switchTo(second.page, MAIN.email);
   check('back on the main account after the controls', await activeAccount(second.page) === MAIN.email);
 
+  // Tampering with the cookie.
+  await second.context.addCookies([{ ...trust, value: trust.value.slice(0, -2) + (trust.value.endsWith('00') ? '11' : '00') }]);
+  a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('a tampered cookie is refused', !a.ok && a.text.includes('linked-2fa'), a.text);
+
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
   process.exit(failures ? 1 : 0);
