@@ -112,13 +112,13 @@
 			return;
 		}
 		const box = document.createElement('div');
-		box.className = 'control-group';
 		box.innerHTML =
-			'<label></label>' +
-			'<input name="totp_code" type="text" class="input-xlarge" inputmode="numeric" maxlength="6" autocomplete="one-time-code">' +
-			'<label></label><label><input name="totp_remember" type="checkbox" value="1" checked> <span></span></label>';
-		box.querySelector('label').textContent = t('CODE_OF_ACCOUNT');
-		box.querySelector('span').textContent = t('REMEMBER');
+			'<div class="control-group"><label class="code-label"></label>' +
+			'<input name="totp_code" type="text" class="input-xlarge" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>' +
+			'<div class="control-group"><label></label>' +
+			'<span><input name="totp_remember" type="checkbox" value="1" checked> <span class="remember"></span></span></div>';
+		box.querySelector('.code-label').textContent = t('CODE_OF_ACCOUNT');
+		box.querySelector('.remember').textContent = t('REMEMBER');
 		form.append(box);
 		const sync = () => {
 			box.hidden = !!vm.isMain?.();
