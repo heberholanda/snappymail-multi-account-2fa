@@ -132,3 +132,19 @@ Read these before relying on it.
 | `linked-2fa:locked` | wait for the lock to expire |
 | Right code refused | check server and phone clocks; a code cannot be reused right away |
 | Phone lost | use a backup code to sign in, or delete `<data>/_data_/_default_/storage/<domain>/<user>/two_factor` and set up again |
+
+## Testing
+
+`tests/e2e.js` runs 29 checks in a real browser, including direct API calls, a tampered cookie, the attempt lock and revocation. Use a **throwaway** installation: it creates 2FA secrets.
+
+It needs two mailboxes without 2FA, `force_two_factor_auth` enabled in the Two Factor Authentication plugin, both plugins enabled and an English interface.
+
+```bash
+cd tests && npm install
+BASE_URL=http://localhost:8888/ \
+MAIN_EMAIL=a@example.test MAIN_PASSWORD=... \
+LINKED_EMAIL=b@example.test LINKED_PASSWORD=... \
+npm test
+```
+
+Set `BROWSER_CHANNEL=chrome` to use Chrome instead of Edge, and `SHOT=fail.png` to capture the screen on an error.
