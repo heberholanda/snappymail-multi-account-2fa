@@ -122,6 +122,19 @@ async function switchTo(page, email) {
   await enrol(browser, MAIN);
   const first = await mainSession(browser);
 
+  let r = await addLinked(first.page, LINKED.password, '');
+  check('cannot link an account that has no 2FA yet', !r.ok && r.text.includes('linked-2fa:not-enrolled'), r.text);
+  await enrol(browser, LINKED);
+
+  r = await addLinked(first.page, LINKED.password, '');
+  check('adding without the code is refused', !r.ok && r.text.includes('linked-2fa:required'), r.text);
+  r = await addLinked(first.page, LINKED.password, wrongCode(LINKED));
+  check('adding with a wrong code is refused', !r.ok && r.text.includes('linked-2fa:invalid'), r.text);
+  r = await addLinked(first.page, LINKED.password + 'x', wrongCode(LINKED));
+  check('wrong password says nothing about the code', !r.ok && !r.text.includes('linked-2fa'), r.text);
+  r = await addLinked(first.page, LINKED.password, await code(LINKED));
+  check('adding with the right code works', r.ok, r.text);
+
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
   process.exit(failures ? 1 : 0);
