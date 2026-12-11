@@ -29,6 +29,15 @@ class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 
 	const MARKER = 'linked-2fa';
 
+	/** Checked by Admin -> Extensions before the plugin can be enabled. */
+	public function Supported(): string
+	{
+		return \is_readable(APP_PLUGINS_PATH . 'two-factor-auth/index.php')
+			|| \is_readable(APP_PLUGINS_PATH . 'two-factor-auth.phar')
+			? ''
+			: 'Install the "Two Factor Authentication" plugin first';
+	}
+
 	public function Init(): void
 	{
 		$this->UseLangs(true);
