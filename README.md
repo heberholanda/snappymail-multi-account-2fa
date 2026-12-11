@@ -21,10 +21,11 @@ This plugin closes that gap. The mailboxes stay independent: each has its own pa
 - **A new 2FA secret** on the linked account revokes every remembered browser.
 - **Wrong codes** lock linking for that account (5 attempts, 10 minutes) and are written to SnappyMail's auth log like failed logins, so fail2ban rules apply.
 - Interface texts in English and Brazilian Portuguese.
+- Reads 2FA data saved by older versions of the Two Factor Authentication plugin.
 
 ## Requirements and compatibility
 
-- SnappyMail with additional accounts enabled.
+- SnappyMail 3.3.1 or newer, with additional accounts enabled.
 - The official **[Two Factor Authentication](https://github.com/the-djmaze/snappymail/tree/master/plugins/two-factor-auth)** plugin (`two-factor-auth`). This plugin does not replace it: it reads the secrets that plugin stores and extends the protection to linked accounts.
 - Server and phone clocks in sync (TOTP).
 
