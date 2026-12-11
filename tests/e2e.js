@@ -142,6 +142,23 @@ async function switchTo(page, email) {
   check('switches back to the main account', await activeAccount(first.page) === MAIN.email);
   await first.context.close();
 
+  // A second browser: knows the main password and code, not yet the linked code.
+  const second = await mainSession(browser);
+  const email = LINKED.email;
+  let a = await core(second.page, 'AccountSwitch', { Email: email });
+  check('API switch without code is refused', !a.ok && a.text.includes('linked-2fa'), a.text);
+  a = await core(second.page, 'AccountUnread', { email });
+  check('API unread counter is refused', !a.ok && a.text.includes('linked-2fa'), a.text);
+  a = await core(second.page, 'AccountImport', { email });
+  check('API mail import is refused', !a.ok && a.text.includes('linked-2fa'), a.text);
+  // SnappyMail builds the method name from verb + action ("D" + "oAccountSwitch"), which would
+  // slip past action hooks. Either the web server rejects the verb (the official image answers
+  // 405) or the login guard has to refuse.
+  a = await core(second.page, 'oAccountSwitch', { Email: email }, 'D');
+  check('verb/action trick does not get through', !a.ok && /405 Not Allowed|linked-2fa/.test(a.text), a.text);
+  await second.page.reload(); await closeDialogs(second.page);
+  check('still on the main account after those attempts', await activeAccount(second.page) === MAIN.email);
+
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
   process.exit(failures ? 1 : 0);
