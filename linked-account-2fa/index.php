@@ -53,4 +53,19 @@ class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 				->SetDefaultValue(10),
 		];
 	}
+
+	private function normalize(string $sEmail): string
+	{
+		return \strtolower(\SnappyMail\IDN::emailToAscii(\trim($sEmail)));
+	}
+
+	private function storage(): \RainLoop\Providers\Storage
+	{
+		return $this->Manager()->Actions()->StorageProvider();
+	}
+
+	private function refuse(string $sReason, string $sMessage): void
+	{
+		throw new ClientException(Notifications::AuthError, null, self::MARKER . ":{$sReason} - {$sMessage}");
+	}
 }
