@@ -1,7 +1,7 @@
 {
 	"PLUGIN_MULTI_ACCOUNT_2FA": {
 		"TITLE": "Código de verificação",
-		"CODE_OF_ACCOUNT": "Código de verificação da conta que será adicionada",
+		"CODE_OF_ACCOUNT": "Código de verificação",
 		"REMEMBER": "Lembrar neste navegador",
 		"VERIFY": "Verificar",
 		"CANCEL": "Cancelar",
