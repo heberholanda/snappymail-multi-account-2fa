@@ -70,3 +70,14 @@ enabled_list = "two-factor-auth,linked-account-2fa"
 The admin panel offers the same switches (Extensions, and the additional accounts option). The `application.ini` route is the one that was tested.
 
 > **If you ever disable or remove this plugin, disable additional accounts too.** Otherwise linked accounts open without their code again.
+
+## Using it
+
+1. Sign in to **each** mailbox directly once and set up 2-step verification (Settings → 2-Step Verification). Save the backup codes.
+2. Sign in to your main mailbox.
+3. User menu → **Add account**: address, password and that account's code.
+4. Switch from the same menu.
+
+Backup codes work for a direct sign-in, **not** for linking: use the authenticator code.
+
+To remove a link, delete the account in Settings → Accounts. The mailbox itself is not touched.
