@@ -98,3 +98,13 @@ Admin → Extensions → Linked Account 2FA, or `<data>/_data_/_default_/configs
 | `lock_minutes` | 10 | lock duration and counting window |
 
 To make 2FA mandatory for everyone, use `force_two_factor_auth` of the Two Factor Authentication plugin.
+
+## How it is enforced
+
+The check runs on the server, on the **IMAP, SMTP and Sieve login of a linked account**, after the password was accepted:
+
+- adding, switching, the unread counter, mail import, reading and sending all have to log in there, whatever request triggered them;
+- a code is never checked for someone who does not know the password;
+- it does not depend on action names. SnappyMail builds the method name from the HTTP verb plus the action, so a guard on action names could be bypassed on web servers that accept unusual verbs.
+
+The browser script only asks for the code at a convenient moment. The remembered browser is an HttpOnly cookie signed with the installation salt and bound to the main account, the linked account and a fingerprint of the linked secret.
