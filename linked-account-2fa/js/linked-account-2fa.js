@@ -52,5 +52,18 @@
 			document.body.append(dialog);
 			dialog.showModal();
 			form.code.focus();
-		});
+		}),
+
+		// True when the browser may open the linked account.
+		allow = async email => {
+			const state = (await request('LinkedTwoFactorStatus', { email })).result;
+			if ('trusted' === state) {
+				return true;
+			}
+			if ('required' === state) {
+				return askCode(email);
+			}
+			alert(t('not-enrolled' === state ? 'NOT_ENROLLED' : 'UNAVAILABLE').replace('%EMAIL%', email));
+			return false;
+		};
 })(window.rl);
