@@ -135,6 +135,13 @@ async function switchTo(page, email) {
   r = await addLinked(first.page, LINKED.password, await code(LINKED));
   check('adding with the right code works', r.ok, r.text);
 
+  await switchTo(first.page, LINKED.email);
+  check('same browser switches without asking', await first.page.locator('dialog.linked-2fa').count() === 0
+    && await activeAccount(first.page) === LINKED.email, await activeAccount(first.page));
+  await switchTo(first.page, MAIN.email);
+  check('switches back to the main account', await activeAccount(first.page) === MAIN.email);
+  await first.context.close();
+
   await browser.close().catch(() => {});
   console.log(failures ? `${failures} FAILED` : 'all passed');
   process.exit(failures ? 1 : 0);
