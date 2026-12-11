@@ -19,17 +19,22 @@
 			new Promise((resolve) => {
 				const dialog = document.createElement('dialog');
 				dialog.className = 'linked-2fa';
-				dialog.style.cssText = 'padding:20px;border:1px solid #8888;border-radius:12px;max-width:340px';
+				// SnappyMail keeps a dialog transparent until it has the "animate" class.
+				dialog.classList.add('animate');
+				dialog.style.maxWidth = '460px';
 				dialog.innerHTML =
-					'<form method="dialog">' +
-					'<h3 style="margin-top:0"></h3><p class="who"></p>' +
-					'<input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required' +
-					' autocomplete="one-time-code" style="width:100%;box-sizing:border-box">' +
-					'<label style="display:block;margin:10px 0"><input name="remember" type="checkbox" checked> <span></span></label>' +
-					'<p class="error" role="alert" style="color:#c5221f;min-height:1.4em"></p>' +
-					'<button type="submit" class="btn" value="ok"></button> ' +
-					'<button type="button" class="btn cancel"></button>' +
-					'</form>';
+					'<header><a href="#" class="close">×</a><h3></h3></header>' +
+					'<form id="linked-2fa-form" class="modal-body form-horizontal" autocomplete="off">' +
+					'<div class="control-group"><label class="account-label"></label><strong class="who"></strong></div>' +
+					'<div class="control-group"><label class="code-label"></label>' +
+					'<input name="code" type="text" class="input-large" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"' +
+					' required autocomplete="one-time-code"></div>' +
+					'<div class="control-group"><label></label>' +
+					'<span><input name="remember" type="checkbox" checked> <span class="remember"></span></span></div>' +
+					'<div class="alert error" role="alert" hidden></div>' +
+					'</form>' +
+					'<footer><button type="button" class="btn cancel"></button> ' +
+					'<button type="submit" form="linked-2fa-form" class="btn"></button></footer>';
 				const form = dialog.querySelector('form'),
 					error = dialog.querySelector('.error'),
 					done = (ok) => {
@@ -38,15 +43,21 @@
 						resolve(ok);
 					};
 				dialog.querySelector('h3').textContent = t('TITLE');
+				dialog.querySelector('.account-label').textContent = rl.i18n('GLOBAL/EMAIL');
 				dialog.querySelector('.who').textContent = email;
-				dialog.querySelector('label span').textContent = t('REMEMBER');
+				dialog.querySelector('.code-label').textContent = t('CODE_OF_ACCOUNT');
+				dialog.querySelector('.remember').textContent = t('REMEMBER');
 				dialog.querySelector('[type=submit]').textContent = t('VERIFY');
 				dialog.querySelector('.cancel').textContent = t('CANCEL');
 				dialog.querySelector('.cancel').addEventListener('click', () => done(false));
+				dialog.querySelector('.close').addEventListener('click', (event) => {
+					event.preventDefault();
+					done(false);
+				});
 				dialog.addEventListener('cancel', () => done(false));
 				form.addEventListener('submit', async (event) => {
 					event.preventDefault();
-					error.textContent = '';
+					error.hidden = true;
 					const answer = await request('LinkedTwoFactorVerify', {
 						email,
 						totp_code: form.code.value.trim(),
@@ -56,6 +67,7 @@
 						done(true);
 					} else {
 						error.textContent = t('locked' === answer.reason ? 'LOCKED' : 'INVALID');
+						error.hidden = false;
 						form.code.select();
 					}
 				});
