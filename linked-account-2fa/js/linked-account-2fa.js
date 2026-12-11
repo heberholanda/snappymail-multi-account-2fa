@@ -82,4 +82,28 @@
 			return false; // knockout: prevent the default action
 		};
 	});
+
+	// "Add account": the code of the account being linked goes along with its password.
+	addEventListener('rl-view-model', e => {
+		const vm = e.detail,
+			form = vm?.viewModelDom?.querySelector?.('#accountform');
+		if (!form || form.querySelector('[name=totp_code]')) {
+			return;
+		}
+		const box = document.createElement('div');
+		box.className = 'control-group';
+		box.innerHTML = '<label></label>'
+			+ '<input name="totp_code" type="text" class="input-xlarge" inputmode="numeric" maxlength="6" autocomplete="one-time-code">'
+			+ '<label></label><label><input name="totp_remember" type="checkbox" value="1" checked> <span></span></label>';
+		box.querySelector('label').textContent = t('CODE_OF_ACCOUNT');
+		box.querySelector('span').textContent = t('REMEMBER');
+		form.append(box);
+		const sync = () => {
+			box.hidden = !!vm.isMain?.();
+			box.querySelector('[name=totp_code]').value = '';
+		};
+		vm.isMain?.subscribe(sync);
+		vm.email?.subscribe(sync);
+		sync();
+	});
 })(window.rl);
