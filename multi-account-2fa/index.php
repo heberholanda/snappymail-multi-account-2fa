@@ -14,7 +14,7 @@ use RainLoop\Providers\Storage\Enumerations\StorageType;
  * in there. The check runs after the password was accepted, so it cannot be used to test codes
  * of an account whose password is unknown.
  */
-class LinkedAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
+class MultiAccount2faPlugin extends \RainLoop\Plugins\AbstractPlugin
 {
 	const
 		NAME     = 'Linked Account 2FA',
